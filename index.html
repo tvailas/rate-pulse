@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canada Rate Pulse</title>
+<meta name="description" content="Daily Bank of Canada rate odds and a fixed vs variable mortgage index, calculated from public bond market data. Updated every business day.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Canada Rate Pulse: Bank of Canada odds and the fixed vs variable index">
+<meta property="og:description" content="Where the bond market thinks the Bank of Canada is heading, meeting by meeting, and what that means for fixed vs variable. Updated daily.">
+<meta property="og:image" content="https://rates.tedvailas.com/og.png">
+<meta property="og:url" content="https://rates.tedvailas.com/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="artifact-thumbnail" href="og.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"How are the Bank of Canada rate odds calculated?","acceptedAnswer":{"@type":"Answer","text":"Treasury bill and Government of Canada bond yields reflect where investors expect the overnight rate to go. Canada Rate Pulse solves for the policy rate after each scheduled announcement so expected overnight rates match those yields, then splits the expected rate between the two nearest quarter-point levels to give cut, hold and hike odds."}},
+{"@type":"Question","name":"What is the Rate Lean Index?","acceptedAnswer":{"@type":"Answer","text":"It simulates thousands of possible policy rate paths over five years and counts how often a variable-rate mortgage would have cost less interest than a 5-year fixed. It runs from minus 100 (fixed cheaper in every simulated future) to plus 100 (variable cheaper in every future)."}},
+{"@type":"Question","name":"How often is the data updated?","acceptedAnswer":{"@type":"Answer","text":"Every business day, from the Bank of Canada Valet data service and Statistics Canada."}},
+{"@type":"Question","name":"Is this mortgage advice?","acceptedAnswer":{"@type":"Answer","text":"No. It is general information from public market data. Your penalties, cash flow and plans matter, so speak with a licensed mortgage professional before deciding."}}]}</script>
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<style>
+/* VOICE: a broker's market desk, confident and plain-spoken; every number sourced.
+   IDEA: the DLC broker site turned into a live rate monitor: navy masthead, gold calls to action.
+   PICTURE: the policy rate's staircase since 2015 running into a cyan cone of possible futures, set on DLC navy.
+   COLOUR and TYPE: DLC navy #004282, gold #fecc4e, cyan #24c4f0, light grey #edf0f2; Montserrat headings and figures, Source Sans 3 body (the DLC broker platform fonts).
+   LAYOUT: finding as title with odds and fan chart on navy, then white and grey bands: your situation, the fixed vs variable lab, track record, drivers, signals, method. */
+:root{color-scheme:light;--navy:#004282;--blue:#005ba9;--gold:#fecc4e;--cyan:#24c4f0;--bg:#ffffff;--panel:#ffffff;--panel2:#edf0f2;--line:#d5dce3;--ink:#1f1f1f;--mute:#5b6670;
+ --hike:#e0a100;--hikeT:#946a00;--cut:#24c4f0;--cutT:#0a7fa6;--holdc:#7b8794;--fixed:#004282;--good:#1f9d6b;--warn:#d97706;--tipbg:#ffffff}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Source Sans 3","Source Sans Pro",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--blue)}
+h1,h2,h3,.big,.brand{font-family:Montserrat,system-ui,sans-serif}
+h1{font-size:clamp(32px,4.4vw,50px);line-height:1.06;font-weight:800;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;max-width:20ch}
+h2{font-size:clamp(25px,2.8vw,34px);line-height:1.12;font-weight:700;letter-spacing:-.01em;margin:0 0 8px;text-wrap:balance;color:var(--navy)}
+h3{font-size:16px;margin:0 0 6px;font-weight:700;color:var(--navy)}
+p{margin:0 0 12px;max-width:68ch}
+.mute{color:var(--mute)}.small{font-size:14px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--panel2)}
+/* navy sections re-point the palette */
+.navyband,.cta{--ink:#ffffff;--mute:#bcd0e6;--line:rgba(255,255,255,.2);--panel:rgba(255,255,255,.07);--panel2:rgba(255,255,255,.12);--hike:#fecc4e;--hikeT:#fecc4e;--cut:#24c4f0;--cutT:#5fd6f7;--holdc:#ffffff;--fixed:#9fc3e8;--good:#7fe0b4;color:var(--ink)}
+.navyband{background:linear-gradient(160deg,#004282 0%,#00376e 100%)}
+.navyband h1,.navyband h2,.navyband h3,.cta h2,.cta h3{color:#fff}
+.top{position:sticky;top:0;z-index:20;background:#fff;border-bottom:3px solid var(--gold);padding:8px max(5vw,16px)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.brand{font-weight:800;font-size:18px;color:var(--navy);letter-spacing:-.01em}.brand span{font-weight:500;color:var(--mute);font-size:14px}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:4px 12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--good);animation:pulse 2.4s infinite}
+.dot.snap{background:var(--blue);animation:none}.dot.stale{background:#d64545;animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(31,157,107,.5)}70%{box-shadow:0 0 0 8px rgba(31,157,107,0)}100%{box-shadow:0 0 0 0 rgba(31,157,107,0)}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+.nav{display:flex;gap:18px;overflow-x:auto;font:600 14px Montserrat,sans-serif}
+.nav a{flex:none;color:var(--navy);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}.nav a:hover{border-color:var(--cyan)}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tog{min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 13px Montserrat,sans-serif;cursor:pointer}
+.tog[aria-pressed=true]{background:var(--navy);color:#fff}
+.banner{background:#fff6dc;border-bottom:1px solid #f0d48a;color:#7a5600;font-size:15px;padding:8px max(5vw,16px)}
+.kicker{font:700 13px Montserrat,sans-serif;color:var(--gold)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,40px);align-items:start}
+.odds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 8px}
+.odd{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px}
+.odd .big{font-size:clamp(34px,4vw,50px);line-height:1;font-weight:700;letter-spacing:-.02em}
+.odd .lab{font:600 14px Montserrat,sans-serif;color:var(--mute);margin-top:6px}
+.odd .bar{height:6px;border-radius:3px;background:var(--panel2);margin-top:10px;overflow:hidden}
+.odd .bar i{display:block;height:100%;border-radius:3px;transition:width .6s}
+.cut .big{color:var(--cutT)}.cut i{background:var(--cut)}.hold .big{color:var(--holdc)}.hold i{background:var(--holdc)}.hike .big{color:var(--hikeT)}.hike i{background:var(--hike)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.kpi{background:#003a74;padding:12px 14px}.kpi .v{font:700 24px Montserrat,sans-serif;white-space:nowrap}
+.kpi .k,.kpi .c{font-size:13.5px;color:var(--mute)}.kpi .c{white-space:nowrap}
+.up{color:var(--hikeT)!important}.dn{color:var(--cutT)!important}.flat{color:var(--mute)}
+.count{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;margin-top:8px}.count b{font:700 20px Montserrat,sans-serif}
+.fig{position:relative;min-height:340px}.fig.tall{min-height:420px}.fig.short{min-height:250px}.fig.mini{min-height:150px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.grid{stroke:var(--line);stroke-width:1}.ax{fill:var(--mute);font-size:12.5px;font-family:"Source Sans 3",sans-serif}.lbl{font-size:12.5px;font-family:Montserrat,sans-serif;font-weight:700}
+.tip{position:absolute;pointer-events:none;background:#fff;color:#1f1f1f;border:1px solid #d5dce3;box-shadow:0 6px 20px rgba(0,40,90,.18);border-radius:10px;padding:8px 10px;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .12s;z-index:3}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin:8px 0 0}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,26px);box-shadow:0 1px 2px rgba(0,40,90,.05)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2.4vw,28px)}
+.cols3{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(16px,2.4vw,28px)}
+.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.mini{background:#fff;border:1px solid var(--line);border-top:3px solid var(--navy);border-radius:12px;padding:12px 14px}
+.mini .v{font:700 24px Montserrat,sans-serif;color:var(--navy)}
+.sec-head{margin-bottom:18px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font:600 13px Montserrat,sans-serif;color:var(--navy)}th:first-child,td:first-child{text-align:left}
+td.cell{font-variant-numeric:tabular-nums;border-left:1px solid #fff;min-width:58px}
+.ml{display:none}
+.scroll{overflow-x:auto}
+.ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin-top:14px}
+.ctl label,.form label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.ctl output{float:right;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--navy);height:28px}
+input[type=number],input[type=text],input[type=email],input[type=tel],select,textarea{width:100%;font:16px "Source Sans 3",sans-serif;color:#1f1f1f;background:#fff;border:1px solid #c3ccd6;border-radius:8px;padding:10px 12px;min-height:44px}
+textarea{min-height:96px;resize:vertical}
+input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visible,.gl:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.gauge-num{font:700 clamp(48px,6vw,68px)/1 Montserrat,sans-serif;text-align:center;color:var(--navy)}
+.verdict{text-align:center;font:700 18px Montserrat,sans-serif;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat{background:#fff;border:1px solid var(--line);border-left:4px solid var(--cyan);border-radius:10px;padding:10px 12px}
+.stat .v{font:700 20px/1.2 Montserrat,sans-serif;color:var(--navy)}.stat .k{font-size:13.5px;color:var(--mute)}
+.three{display:grid;gap:8px;margin:10px 0 4px}
+.three .row{display:grid;grid-template-columns:110px minmax(0,1fr) 54px;gap:10px;align-items:center;font-size:15px}
+.three .trk{height:14px;background:var(--panel2);border-radius:7px;overflow:hidden}.three .trk i{display:block;height:100%;border-radius:7px}
+.three .pc{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.scale{position:relative;height:96px;margin:10px 4px 0}
+.scale .track{position:absolute;left:0;right:0;top:50px;height:8px;border-radius:4px;background:var(--panel2)}
+.scale .neutral{position:absolute;top:46px;height:16px;border-radius:4px;background:rgba(36,196,240,.18);border:1px solid var(--cyan)}
+.mk{position:absolute;transform:translateX(-50%);font-size:13px;font-weight:600;white-space:nowrap;text-align:center}
+.mk i{position:absolute;left:50%;width:3px;margin-left:-1.5px;border-radius:2px}
+.spark{width:110px;height:28px;display:block}
+details{border-top:1px solid var(--line);padding:10px 0}
+summary{cursor:pointer;font:700 16px Montserrat,sans-serif;color:var(--navy);min-height:44px;display:flex;align-items:center}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
+.seg button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:600 14px Montserrat,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+.persona{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;border-top:4px solid var(--gold)}
+.persona ul{margin:0;padding-left:20px}.persona li{margin-bottom:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:6px;background:var(--gold);color:var(--navy);font:700 15px Montserrat,sans-serif;text-decoration:none;border:0;cursor:pointer}
+.btn:hover{background:#ffd76f}
+.btn.ghost{background:transparent;color:var(--navy);border:2px solid var(--navy)}
+.navyband .btn.ghost,.cta .btn.ghost{color:#fff;border-color:rgba(255,255,255,.6)}
+.btn:disabled{opacity:.45;cursor:default}
+.reset{width:100%;margin-top:16px}
+.cta{background:linear-gradient(135deg,#004282 0%,#00376e 70%,#005ba9 100%);border-radius:16px;padding:clamp(20px,3vw,40px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;border-bottom:4px solid var(--gold)}
+.cta .form label{color:#d6e3f1}
+.form{display:grid;gap:12px}
+.form .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--mute)}.check input{width:22px;height:22px;margin-top:1px;flex:none;accent-color:var(--gold)}
+.msg{font-size:15px;border-radius:8px;padding:10px 12px;background:#fff;color:#1f1f1f;display:none}.msg.show{display:block}
+pre.sum{white-space:pre-wrap;font:14px/1.5 "Source Sans 3",sans-serif;background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:12px;margin:0;max-height:220px;overflow:auto}
+.gl{border-bottom:1px dotted currentColor;cursor:help}
+.pop{position:absolute;z-index:30;max-width:300px;background:#fff;color:#1f1f1f;border:1px solid #d5dce3;border-top:3px solid var(--cyan);border-radius:8px;padding:10px 12px;font-size:14.5px;line-height:1.45;display:none;box-shadow:0 10px 28px rgba(0,40,90,.2)}
+.pop b{display:block;margin-bottom:2px;color:var(--navy)}
+.disc{font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:18px;margin-top:28px}.disc p{max-width:none}
+dl.glossary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 28px}dl.glossary div{padding:8px 0;border-bottom:1px solid var(--line)}dl.glossary dt{font-weight:700;color:var(--navy)}dl.glossary dd{margin:2px 0 0;color:var(--mute);font-size:15px}
+.card-out img{width:100%;max-width:540px;border-radius:10px;border:1px solid var(--line);display:block;margin:10px 0}
+body.simple .adv{display:none!important}
+@media(max-width:900px){.hero,.cols,.cols3,.cta,.persona{grid-template-columns:minmax(0,1fr)}.kpis,.stats{grid-template-columns:repeat(2,minmax(0,1fr))}dl.glossary{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.odds{gap:6px}.odd{padding:10px}.ctl,.form .two{grid-template-columns:minmax(0,1fr)}.fig{min-height:280px}.fig.tall{min-height:320px}table{font-size:14px}.nav{display:none}
+ .heat .lv{display:none}.heat .ml{display:table-cell}.three .row{grid-template-columns:86px minmax(0,1fr) 46px}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">Canada Rate Pulse <span id="byline">by Ted Vailas, DLC Mainstream Mortgages</span></div>
+  <nav class="nav scroll" aria-label="Sections"><a href="#odds">Odds</a><a href="#you">For you</a><a href="#lab">Fixed or variable</a><a href="#record">Track record</a><a href="#drivers">Drivers</a><a href="#method">Method</a></nav>
+  <div class="tools"><button class="tog" id="simpleBtn" aria-pressed="false">Simple view</button><span class="pill" id="status"><span class="dot snap"></span><span>Loading data</span></span></div>
+</div></header>
+<div class="banner" id="calBanner" hidden></div>
+<noscript><p class="band">Canada Rate Pulse needs JavaScript to calculate today's Bank of Canada odds and the fixed vs variable index from live market data.</p></noscript>
+
+<section class="band navyband" id="odds"><div class="wrap hero">
+  <div>
+    <p class="kicker">BANK OF CANADA DECISION WATCH</p>
+    <h1 id="headline">Reading the bond market</h1>
+    <p id="subhead" class="mute"></p>
+    <div class="odds">
+      <div class="odd cut"><div class="big" id="pCut">0%</div><div class="lab">Cut</div><div class="bar"><i id="bCut"></i></div></div>
+      <div class="odd hold"><div class="big" id="pHold">0%</div><div class="lab">Hold</div><div class="bar"><i id="bHold"></i></div></div>
+      <div class="odd hike"><div class="big" id="pHike">0%</div><div class="lab">Hike</div><div class="bar"><i id="bHike"></i></div></div>
+    </div>
+    <p class="small mute" id="oddsMove"></p>
+    <div class="count mute small"><span>Next decision</span><b id="nextDate">&nbsp;</b><span id="countdown"></span></div>
+    <div class="kpis" style="margin-top:16px" id="kpis"></div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" id="cardBtn" type="button">Share today's read</button></div>
+    <div class="card-out" id="cardOut" hidden><img id="cardImg" alt="Today's Canada Rate Pulse summary card"><a class="btn ghost" id="cardDl" download="canada-rate-pulse.png" href="#">Download image</a> <span class="small mute">On a phone, press and hold the image to save it.</span></div>
+  </div>
+  <div>
+    <div class="fig tall" id="fanFig"><svg role="img" aria-label="Policy rate history and simulated range of future paths"></svg><div class="tip"></div></div>
+    <div class="legend"><span><i style="background:var(--ink)"></i>Policy rate</span><span><i style="background:var(--hike)"></i>Market-implied path</span><span><i style="background:rgba(36,196,240,.55);height:8px"></i>50% of simulated paths</span><span><i style="background:rgba(36,196,240,.25);height:8px"></i>80% of simulated paths</span></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="you"><div class="wrap">
+  <h2>What this means for you</h2>
+  <p class="mute">Pick the situation closest to yours. Same data, translated into what to watch and what to ask.</p>
+  <div class="seg" id="personaSeg" role="group" aria-label="Your situation"></div>
+  <div class="panel persona"><div id="personaBody"></div><div id="personaSide"></div></div>
+</div></section>
+
+<section class="band adv" id="matrix"><div class="wrap">
+  <div class="sec-head"><h2 id="matrixTitle">Meeting by meeting</h2><p class="mute">Probability of each <span class="gl" tabindex="0" data-g="policy">policy rate</span> level after every scheduled announcement, derived from <span class="gl" tabindex="0" data-g="tbill">Treasury bill</span> and bond yields. The brighter the cell, the more likely that outcome. <span class="gl" tabindex="0" data-g="mpr">MPR</span> marks meetings with a new Monetary Policy Report.</p></div>
+  <div class="scroll"><table class="heat" id="heat"></table></div>
+  <p class="small mute" style="margin-top:10px">First row uses the two-outcome method (like CME FedWatch). Later rows widen with time using the same simulation behind the fan chart.</p>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+  <div class="sec-head"><h2 id="labTitle">Fixed or variable?</h2><p class="mute">The Rate Lean Index runs 2,500 possible rate futures through a 5-year term and counts how often variable cost less interest than a 5-year fixed. Everything below is shown as spreads and differences, not lender rates. Adjust the assumptions to match your situation.</p></div>
+  <div class="cols3">
+    <div class="panel">
+      <div class="fig short" id="gaugeFig" style="min-height:200px"><svg role="img" aria-label="Rate Lean Index gauge"></svg></div>
+      <div class="gauge-num" id="leanNum">0</div>
+      <div class="verdict" id="leanVerdict">&nbsp;</div>
+      <p class="small mute" style="text-align:center;margin:6px auto 0" id="leanLine"></p>
+      <div class="ctl">
+        <div><label for="amt">Mortgage amount</label><input type="number" id="amt" min="50000" step="10000" inputmode="numeric"></div>
+        <div><label for="amort">Amortization</label><select id="amort"><option value="25">25 years</option><option value="30">30 years</option></select></div>
+        <div><label for="fspread">Fixed spread over bond <output id="o_fspread"></output></label><input type="range" id="fspread" min="0.8" max="2.6" step="0.05"></div>
+        <div><label for="disc">Variable vs prime <output id="o_disc"></output></label><input type="range" id="disc" min="-0.5" max="1.2" step="0.05"></div>
+        <div><label for="payType">Variable payments</label><select id="payType"><option value="adjust">Adjust</option><option value="static">Stay fixed</option></select></div>
+        <div><label for="breakProb">Chance you break early <output id="o_breakProb"></output></label><input type="range" id="breakProb" min="0" max="0.8" step="0.05"></div>
+        <div><label for="breakYear">If you break, around year</label><select id="breakYear"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+        <div><label for="ird">Fixed penalty method</label><select id="ird"><option value="fair">Discounted</option><option value="posted">Posted (big banks)</option></select></div>
+        <div class="adv"><label for="vol">Rate volatility</label><select id="vol"><option value="0.12">Calm</option><option value="0.18">Normal</option><option value="0.28">Turbulent</option></select></div>
+        <div class="adv"><label for="tp"><span class="gl" tabindex="0" data-g="tp">Bond term premium</span> <output id="o_tp"></output></label><input type="range" id="tp" min="0" max="0.8" step="0.05"></div>
+      </div>
+      <button type="button" class="btn ghost reset" id="reset">Reset to defaults</button>
+    </div>
+    <div>
+      <div class="stats" id="labStats"></div>
+      <h3 style="margin-top:22px">Which term was cheapest, across all simulated futures</h3>
+      <div class="three" id="three"></div>
+      <p class="small mute" id="threeNote"></p>
+      <h3 style="margin-top:18px">Interest saved by choosing variable over 5-year fixed</h3>
+      <div class="fig short" id="histFig"><svg role="img" aria-label="Histogram of interest savings"></svg></div>
+      <div class="legend"><span><i style="background:var(--cut);height:8px"></i>Variable cheaper</span><span><i style="background:var(--fixed);height:8px"></i>Fixed cheaper</span></div>
+      <p id="payLine" style="margin-top:14px"></p>
+      <p id="breakeven"></p>
+      <p class="small mute">Fixed spreads are illustrative estimates over Government of Canada bond yields, not lender offers. Variable terms usually carry a three-month interest penalty. Fixed terms carry the greater of three months' interest or an <span class="gl" tabindex="0" data-g="ird">interest rate differential</span>, which can be much larger at lenders that use posted rates.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="send"><div class="wrap">
+  <div class="cta">
+    <div>
+      <h2>Send this scenario to Ted</h2>
+      <p class="mute">Your inputs and today's results go straight to me. I'll compare them against what lenders are actually offering and your real penalty terms, at no cost and with no obligation.</p>
+      <pre class="sum" id="scenarioSum" aria-label="Scenario summary"></pre>
+    </div>
+    <form class="form" id="scenarioForm" novalidate>
+      <div class="two"><div><label for="sfName">First name</label><input type="text" id="sfName" autocomplete="given-name" required></div><div><label for="sfEmail">Email</label><input type="email" id="sfEmail" autocomplete="email" required></div></div>
+      <div class="two"><div><label for="sfPhone">Phone (optional)</label><input type="tel" id="sfPhone" autocomplete="tel"></div><div><label for="sfWhen">Timing</label><select id="sfWhen"><option>Renewing within 6 months</option><option>Renewing in 6 to 12 months</option><option>Buying within 6 months</option><option>Buying later</option><option>Refinancing</option><option>Just watching rates</option></select></div></div>
+      <div><label for="sfMsg">Anything else? (optional)</label><textarea id="sfMsg"></textarea></div>
+      <label class="check"><input type="checkbox" id="sfConsent"> <span>I agree to be contacted by <span class="bname">Ted Vailas</span> about my mortgage. I can unsubscribe at any time.</span></label>
+      <button class="btn" type="submit">Send my scenario</button>
+      <div class="msg" id="sfMsgOut" role="status"></div>
+    </form>
+  </div>
+</div></section>
+
+<section class="band alt" id="record"><div class="wrap">
+  <div class="sec-head"><h2 id="recordTitle">Track record</h2><p class="mute">What this exact model would have said using data from the business day before every Bank of Canada decision since 2022, and what the Bank did. Nothing is adjusted after the fact.</p></div>
+  <div class="stats" id="recStats" style="margin-bottom:18px"></div>
+  <div class="cols">
+    <div class="panel"><h3>Next-meeting odds, past 12 months</h3><div class="fig short" id="oddsHist"><svg role="img" aria-label="Daily hike and cut odds over the past year"></svg><div class="tip"></div></div>
+      <div class="legend"><span><i style="background:var(--hike)"></i>Hike odds</span><span><i style="background:var(--cut)"></i>Cut odds</span><span><i style="background:var(--mute)"></i>Decision day</span></div></div>
+    <div class="panel"><h3>Rate Lean Index, past 12 months</h3><div class="fig short" id="idxHist"><svg role="img" aria-label="Daily Rate Lean Index over the past year"></svg><div class="tip"></div></div>
+      <p class="small mute" style="margin-top:8px">Default assumptions. Below zero leans fixed, above zero leans variable.</p></div>
+  </div>
+  <details style="margin-top:18px"><summary>Every decision, side by side</summary><div class="scroll"><table class="stack" id="btTable"></table></div></details>
+</div></section>
+
+<section class="band" id="drivers"><div class="wrap">
+  <div class="sec-head"><h2>What is driving the odds</h2><p class="mute">The bond market, inflation, jobs, growth and energy, side by side.</p></div>
+  <div class="minis" id="macro"></div>
+  <div class="cols" style="margin-top:22px">
+    <div class="panel adv"><h3 id="curveTitle">The yield curve</h3><p class="small mute">Government of Canada yields from overnight to 10 years. An upward slope at the short end means markets expect the policy rate to rise.</p>
+      <div class="fig short" id="curveFig"><svg role="img" aria-label="Yield curve today, one month ago and one year ago"></svg><div class="tip"></div></div>
+      <div class="legend"><span><i style="background:var(--hike)"></i>Today</span><span><i style="background:var(--fixed)"></i>1 month ago</span><span><i style="background:var(--mute)"></i>1 year ago</span></div></div>
+    <div class="panel"><h3 id="cpiTitle">Inflation</h3><p class="small mute">Headline CPI against the Bank's preferred <span class="gl" tabindex="0" data-g="core">core measures</span>, year over year. Shaded band is the 1 to 3% control range.</p>
+      <div class="fig short" id="cpiFig"><svg role="img" aria-label="Inflation since 2019"></svg><div class="tip"></div></div>
+      <div class="legend"><span><i style="background:var(--hike)"></i>Headline CPI</span><span><i style="background:var(--cut)"></i>CPI-trim</span><span><i style="background:var(--holdc)"></i>CPI-median</span></div></div>
+    <div class="panel adv"><h3>Policy rule compass</h3><p class="small mute">A Taylor-style rule: <span class="gl" tabindex="0" data-g="neutral">neutral rate</span> of 2.75%, plus one point for each point core inflation runs above 2%, plus a quarter point for headline inflation's gap, minus half a point for each point unemployment runs above 6.5%.</p>
+      <div class="scale" id="scale"></div><p id="ruleLine" style="margin-top:14px"></p></div>
+    <div class="panel"><h3 id="gapTitle">The fixed vs variable spread over time</h3><p class="small mute">Estimated 5-year fixed minus estimated variable, using your spread settings. Above zero, fixed costs more up front.</p>
+      <div class="fig short" id="gapFig"><svg role="img" aria-label="Fixed minus variable spread since 2015"></svg><div class="tip"></div></div></div>
+  </div>
+</div></section>
+
+<section class="band alt adv" id="signals"><div class="wrap">
+  <div class="sec-head"><h2>Daily signals</h2><p class="mute">Every market input behind today's read, with its latest move in <span class="gl" tabindex="0" data-g="bp">basis points</span>.</p></div>
+  <div class="scroll"><table id="sig"></table></div>
+</div></section>
+
+<section class="band" id="alerts"><div class="wrap">
+  <div class="cta">
+    <div><h2>Get the decision-day brief</h2><p class="mute">Eight times a year, the morning of each Bank of Canada decision: the odds, what changed, and what it means for renewals and buyers. Nothing else.</p>
+      <p class="small mute" id="ctaLine"></p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn ghost" id="bookBtn" href="#" target="_blank" rel="noopener">Book a rate strategy call</a></div></div>
+    <form class="form" id="alertForm" novalidate>
+      <div><label for="afEmail">Email</label><input type="email" id="afEmail" autocomplete="email" required></div>
+      <label class="check"><input type="checkbox" id="afConsent"> <span>Yes, send me the Canada Rate Pulse decision-day brief from <span class="bname">Ted Vailas</span>. I can unsubscribe at any time.</span></label>
+      <button class="btn" type="submit">Subscribe</button>
+      <div class="msg" id="afOut" role="status"></div>
+    </form>
+  </div>
+</div></section>
+
+<section class="band alt" id="faq"><div class="wrap">
+  <h2>Questions</h2>
+  <details><summary>How are the Bank of Canada rate odds calculated?</summary><p>Treasury bill and Government of Canada bond yields reflect where investors expect the overnight rate to go. The dashboard solves for the policy rate after each scheduled announcement so that expected overnight rates match those yields, then splits the expected rate between the two nearest quarter-point levels to give cut, hold and hike odds.</p></details>
+  <details><summary>What is the Rate Lean Index?</summary><p>It simulates thousands of possible policy rate paths over five years and counts how often a variable-rate mortgage would have cost less interest than a 5-year fixed. Minus 100 means fixed was cheaper in every simulated future; plus 100 means variable was cheaper in every one. Near zero means the market has priced the two to cost about the same, and the decision comes down to flexibility and risk tolerance.</p></details>
+  <details><summary>Why doesn't the page show mortgage rates?</summary><p>Rates differ by lender, product, down payment, property and borrower, and they change daily. The spread between fixed and variable, and how it moves, is more useful for the decision and is something the bond market tells us directly.</p></details>
+  <details><summary>How accurate is it?</summary><p>See the track record above. Market-implied odds have been reliable when the Bank moves in quarter points and telegraphs its moves. They lagged badly during the fast 2022 hiking cycle, when the Bank delivered surprise half-point and full-point increases.</p></details>
+  <details><summary>How often is it updated?</summary><p>Every business day, from the Bank of Canada Valet data service and Statistics Canada. The status badge at the top shows the date of the latest market data.</p></details>
+</div></section>
+
+<section class="band" id="method"><div class="wrap">
+  <h2>Method, glossary and sources</h2>
+  <details><summary>How the odds are calculated</summary><p>The dashboard takes 5-day averages of the 1, 3, 6 and 12-month T-bill yields plus the 2 and 5-year bond yields, removes a measured T-bill basis (<span id="basisTxt"></span>) and a term premium for bonds, then solves for the policy rate after each scheduled announcement so the average expected overnight rate over each maturity matches the market. A maturity that ends less than two weeks after a decision is skipped for that decision, because it carries too little information about it. The expected rate after the next decision is split between the two nearest quarter-point levels.</p></details>
+  <details><summary>How the Rate Lean Index and term comparison work</summary><p>2,500 policy rate paths are simulated for 60 months: each follows the market-implied path plus a persistent random shock that grows over the first year, rounded to quarter points and floored at 0.25%. Prime moves one for one with the policy rate. For each path the dashboard computes interest over five years for a variable mortgage (payments that adjust, or fixed payments with a trigger rate), a 5-year fixed, and a 3-year fixed that renews for two years at the simulated rate plus today's short-term fixed spread. If you set a chance of breaking early, each option's cost includes the interest up to that point plus its estimated penalty: three months' interest for variable; the greater of three months' interest or an interest rate differential for fixed. Canadian semi-annual compounding throughout.</p></details>
+  <details><summary>Limitations</summary><p>T-bill and bond yields include liquidity and term premiums that are estimated, not observed, so these odds can differ from overnight index swap or CORRA futures pricing quoted by banks. Lender spreads change with competition and funding costs. Penalty calculations vary by lender and contract. The simulation does not know about recessions, shocks or your personal situation.</p></details>
+  <details><summary>Glossary</summary><dl class="glossary" id="glossary"></dl></details>
+  <details><summary>Data sources</summary>
+    <p>Bank of Canada Valet API: target for the overnight rate, CORRA, Treasury bill yields, benchmark bond yields, prime rate, USD/CAD, CPI measures and the commodity price index (energy). Statistics Canada: Labour Force Survey (unemployment, employment, average hourly wages) and monthly GDP by industry. Bank of Canada published schedule of interest rate announcements (<span id="calTxt"></span>).</p>
+    <p id="asof" class="small mute"></p>
+  </details>
+  <div class="disc">
+    <p id="brokerLine"></p>
+    <p><b>Important:</b> Canada Rate Pulse is for general information and education only. It is not financial, investment or mortgage advice and is not a recommendation to choose any product or term. Probabilities are model estimates derived from public market data and can be wrong. Spreads and payment changes shown are illustrative calculations, not offers or quotes from any lender. Mortgage approval, rates and terms depend on your individual circumstances and lender criteria (OAC). Speak with a licensed mortgage professional before making a decision. Each Dominion Lending Centres franchise is independently owned and operated.</p>
+  </div>
+</div></section>
+<div class="pop" id="pop" role="tooltip"></div>
+
+<script>
+{
+const C=window.RATE_PULSE_CONFIG||{broker:{},hubspot:{}};const BR=C.broker||{};
+const DAY=RP.DAY,T=RP.T,clamp=RP.clamp;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDate=(t,o)=>new Date(t).toLocaleDateString('en-CA',Object.assign({month:'short',day:'numeric',year:'numeric',timeZone:'UTC'},o||{}));
+const pct=(v,d=2)=>v.toFixed(d)+'%';
+const pp=v=>Math.round(v*100)+'%';
+const money=v=>(v<0?'-':'')+'$'+Math.round(Math.abs(v)).toLocaleString('en-CA');
+const mk=v=>(v<0?'-':'')+'$'+(Math.abs(v)/1000).toFixed(1)+'k';
+const bp=v=>{const b=Math.round(v*100);return (b>0?'+':'')+b};
+const sgn=v=>(v>0?'+':'')+v;
+const cls=v=>Math.abs(v)<0.005?'flat':v>0?'up':'dn';
+
+/* ---------- glossary ---------- */
+const GL={bp:['Basis point','One hundredth of a percentage point. A quarter-point rate move is 25 basis points.'],policy:['Policy rate','The Bank of Canada target for the overnight rate. Prime, and therefore variable mortgage rates, move with it.'],
+ prime:['Prime rate','The rate banks set for variable loans, currently 2.20 points above the policy rate at the big banks.'],tbill:['Treasury bill','Short-term Government of Canada debt (1 month to 1 year). Its yield reflects where investors expect the overnight rate to be over that time.'],
+ tp:['Term premium','Extra yield investors demand for lending for longer. It is removed so bond yields reflect expected policy rates only.'],ird:['Interest rate differential (IRD)','A fixed-rate penalty based on the gap between your rate and today\'s rate for the time left on your term. Lenders that use posted rates in the formula often charge far more.'],
+ trigger:['Trigger rate','On a variable mortgage with fixed payments, the rate at which your payment no longer covers the interest, so the balance stops shrinking.'],core:['Core inflation','CPI-trim and CPI-median strip out the most volatile price changes. The Bank of Canada watches them closely.'],
+ neutral:['Neutral rate','The policy rate that neither speeds up nor slows down the economy. The Bank estimates 2.25% to 3.25%.'],mpr:['Monetary Policy Report','Published four times a year with a full economic forecast. These meetings tend to bring bigger surprises.'],
+ corra:['CORRA','The Canadian Overnight Repo Rate Average, the actual overnight borrowing rate that the policy rate targets.'],mc:['Monte Carlo simulation','Running thousands of random but realistic futures to see the range of outcomes, rather than a single forecast.'],
+ curve:['Yield curve','Government bond yields from short to long maturities. Its shape shows what markets expect for rates.']};
+$('glossary').innerHTML=Object.values(GL).map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
+const pop=$('pop');
+const showPop=el=>{const g=GL[el.dataset.g];if(!g)return;pop.innerHTML=`<b>${esc(g[0])}</b>${esc(g[1])}`;pop.style.display='block';const r=el.getBoundingClientRect();const w=Math.min(300,window.innerWidth-24);pop.style.maxWidth=w+'px';pop.style.left=clamp(r.left+window.scrollX,12,window.innerWidth-w-12)+'px';pop.style.top=(r.bottom+window.scrollY+8)+'px'};
+const hidePop=()=>{pop.style.display='none'};
+document.addEventListener('mouseover',e=>{const g=e.target.closest&&e.target.closest('.gl');if(g)showPop(g)});
+document.addEventListener('mouseout',e=>{if(e.target.closest&&e.target.closest('.gl'))hidePop()});
+document.addEventListener('focusin',e=>{if(e.target.classList&&e.target.classList.contains('gl'))showPop(e.target)});
+document.addEventListener('focusout',hidePop);
+document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('.gl');if(g){showPop(g)}else hidePop()});
+
+/* ---------- simple view ---------- */
+const setSimple=on=>{document.body.classList.toggle('simple',on);$('simpleBtn').setAttribute('aria-pressed',on);$('simpleBtn').textContent=on?'Full view':'Simple view';try{localStorage.setItem('ratePulseSimple',on?'1':'0')}catch(e){};setTimeout(()=>window.dispatchEvent(new Event('resize')),50)};
+try{if(localStorage.getItem('ratePulseSimple')==='1')setSimple(true)}catch(e){}
+$('simpleBtn').addEventListener('click',()=>setSimple(!document.body.classList.contains('simple')));
+
+/* ---------- broker details ---------- */
+document.querySelectorAll('.bname').forEach(e=>e.textContent=BR.name||'Ted Vailas');
+$('byline').textContent='by '+(BR.name||'Ted Vailas')+', DLC Mainstream Mortgages';
+$('bookBtn').href=BR.bookingUrl||BR.website||'#';
+$('ctaLine').innerHTML=`${esc(BR.name)}, ${esc(BR.title)}, ${esc(BR.brokerage)}, ${esc(BR.city)}. Email: ${esc(BR.email)}${BR.phone?' · Phone: '+esc(BR.phone):''}`;
+$('brokerLine').textContent=[`${BR.name}, ${BR.title}`,BR.licence?`Licence ${BR.licence}`:'',BR.brokerage,BR.brokerageLicence?`Brokerage licence ${BR.brokerageLicence}`:'',BR.city,BR.email,BR.phone].filter(Boolean).join(' · ');
+
+/* ---------- calendar warning ---------- */
+const lc=RP.lastConfirmed;$('calTxt').textContent='confirmed through '+fmtDate(lc)+'; later dates assume the usual spacing';
+if(lc-Date.now()<200*DAY){$('calBanner').hidden=false;$('calBanner').textContent=`Bank of Canada announcement dates are only confirmed through ${fmtDate(lc)}. Add next year's dates to engine.js when the Bank publishes them.`}
+
+/* ---------- charts ---------- */
+function niceTicks(a,b,n){const st0=(b-a)/n||1,mag=Math.pow(10,Math.floor(Math.log10(st0)));const st=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=st0);const out=[];for(let v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)out.push(+v.toFixed(6));return out}
+function timeTicks(a,b,n){const out=[],y0=new Date(a).getUTCFullYear(),y1=new Date(b).getUTCFullYear();
+  if(b-a>2.5*365*DAY){const step=Math.max(1,Math.ceil((y1-y0+1)/n));for(let y=y0;y<=y1+1;y++){if((y-y0)%step)continue;const t=Date.UTC(y,0,1);if(t>=a&&t<=b)out.push([t,String(y)])}}
+  else{const d=new Date(a),months=Math.round((b-a)/(30.44*DAY)),step=Math.max(1,Math.ceil(months/n));for(let k=1;k<=months+1;k+=step){const t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k,1);if(t>b)break;const dt=new Date(t);out.push([t,dt.toLocaleDateString('en-CA',{month:'short',timeZone:'UTC'})+(dt.getUTCMonth()===0||out.length===0?' '+dt.getUTCFullYear():'')])}}
+  return out}
+const fmtP=v=>(+v.toFixed(2))+'%';
+const charts=[];
+function chart(fig,cfg){
+  const svg=fig.querySelector('svg'),tip=fig.querySelector('.tip');let geo=null;
+  const draw=()=>{
+    const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const nar=W<520;
+    const m={l:cfg.ml||44,r:cfg.endLabels&&!nar?96:14,t:16,b:28};
+    const pts=cfg.series.flatMap(s=>s.data),bands=cfg.bands||[];
+    const xs=pts.map(p=>p[0]).concat(bands.flatMap(b=>b.data.map(p=>p[0])));
+    const x0=cfg.xmin!=null?cfg.xmin:Math.min(...xs),x1=cfg.xmax!=null?cfg.xmax:Math.max(...xs);
+    const ys=pts.map(p=>p[1]).concat(bands.flatMap(b=>b.data.flatMap(p=>[p[1],p[2]]))).concat((cfg.hl||[]).map(h=>h.y));
+    let y0=cfg.ymin!=null?cfg.ymin:Math.min(...ys),y1=cfg.ymax!=null?cfg.ymax:Math.max(...ys);const pad=(y1-y0)*0.08||0.5;if(cfg.ymin==null)y0-=pad;if(cfg.ymax==null)y1+=pad;
+    const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+    let g='';
+    niceTicks(y0,y1,nar?4:6).forEach(v=>{g+=`<line class="grid" x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${esc((cfg.yfmt||fmtP)(v))}</text>`});
+    (cfg.xticks?cfg.xticks(nar):timeTicks(x0,x1,nar?3:7)).forEach(([v,l])=>{g+=`<text class="ax" x="${X(v)}" y="${H-8}" text-anchor="middle">${esc(l)}</text>`});
+    (cfg.zones||[]).forEach(z=>{g+=`<rect x="${m.l}" width="${W-m.l-m.r}" y="${Y(z.hi)}" height="${Math.max(0,Y(z.lo)-Y(z.hi))}" fill="${z.color}"/>`});
+    (cfg.vlines||[]).forEach(v=>{if(v>=x0&&v<=x1)g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--line)" stroke-width="1.5"/>`});
+    bands.forEach(b=>{const top=b.data.map(p=>X(p[0])+','+Y(p[2])),bot=b.data.slice().reverse().map(p=>X(p[0])+','+Y(p[1]));g+=`<polygon points="${top.concat(bot).join(' ')}" fill="${b.color}" fill-opacity="${b.op||1}"/>`});
+    (cfg.hl||[]).forEach(h=>{g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(h.y)}" y2="${Y(h.y)}" stroke="${h.color}" stroke-dasharray="4 4"/>`;if(h.label&&!nar)g+=`<text class="ax" x="${m.l+6}" y="${Y(h.y)-6}">${esc(h.label)}</text>`});
+    if(cfg.vline){const vx=X(cfg.vline.x);g+=`<line x1="${vx}" x2="${vx}" y1="${m.t}" y2="${H-m.b}" stroke="var(--mute)" stroke-dasharray="2 4"/><text class="ax" x="${vx+6}" y="${m.t+10}">${esc(cfg.vline.label)}</text>`}
+    cfg.series.forEach(s=>{if(!s.data.length)return;let d='';s.data.forEach((p,i)=>{const x=X(p[0]),y=Y(p[1]);if(i===0)d+=`M${x},${y}`;else if(s.step)d+=`H${x}V${y}`;else d+=`L${x},${y}`});
+      if(s.area!=null){const yb=Y(s.area);g+=`<path d="${d}V${yb}H${X(s.data[0][0])}Z" fill="${s.color}" opacity=".16"/>`}
+      g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.w||2}" ${s.dash?`stroke-dasharray="${s.dash}"`:''} stroke-linejoin="round"/>`;if(s.dots)s.data.forEach(p=>{g+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.5" fill="${s.color}"/>`})});
+    if(cfg.endLabels&&!nar){const ls=cfg.series.filter(s=>s.label&&s.data.length).map(s=>{const p=s.data[s.data.length-1];return {y:Y(p[1]),t:s.label+' '+(cfg.yfmt||fmtP)(p[1]),c:s.color}}).sort((a,b)=>a.y-b.y);for(let i=1;i<ls.length;i++)if(ls[i].y-ls[i-1].y<15)ls[i].y=ls[i-1].y+15;ls.forEach(l=>{g+=`<text class="lbl" x="${W-m.r+8}" y="${l.y+4}" fill="${l.c}">${esc(l.t)}</text>`})}
+    g+=`<line class="hov" x1="0" x2="0" y1="${m.t}" y2="${H-m.b}" stroke="var(--mute)" opacity="0"/>`;
+    svg.innerHTML=g;geo={x0,x1,m,W};
+  };
+  if(tip&&cfg.tip){
+    svg.onpointermove=e=>{if(!geo)return;const rc=svg.getBoundingClientRect(),px=e.clientX-rc.left;const xv=geo.x0+(px-geo.m.l)/(geo.W-geo.m.l-geo.m.r)*(geo.x1-geo.x0);if(xv<geo.x0||xv>geo.x1){tip.style.opacity=0;return}
+      const html=cfg.tip(xv);if(!html){tip.style.opacity=0;return}tip.innerHTML=html;tip.style.opacity=1;const tw=tip.offsetWidth;tip.style.left=clamp(px+14,0,rc.width-tw)+'px';tip.style.top='8px';const h=svg.querySelector('.hov');h.setAttribute('x1',px);h.setAttribute('x2',px);h.setAttribute('opacity',.6)};
+    svg.onpointerleave=()=>{tip.style.opacity=0;const h=svg.querySelector('.hov');if(h)h.setAttribute('opacity',0)};
+  }
+  const ro=new ResizeObserver(draw);ro.observe(svg);charts.push(ro);draw();
+}
+const nearest=(arr,x)=>{let b=arr[0];for(const p of arr){if(Math.abs(p[0]-x)<Math.abs(b[0]-x))b=p}return b};
+
+/* ---------- state ---------- */
+let D=null,H={backtest:[],daily:[]},LAST=null;
+const DEF={amount:500000,amort:25,fspread:1.45,disc:0.45,vol:0.18,tp:0.3,payType:'adjust',breakProb:0,breakYear:3,ird:'posted'};
+const P=Object.assign({},DEF);
+try{const s=JSON.parse(localStorage.getItem('ratePulseInputs')||'null');if(s)Object.keys(DEF).forEach(k=>{if(s[k]!=null)P[k]=s[k]})}catch(e){}
+const IDS={amt:'amount',amort:'amort',fspread:'fspread',disc:'disc',payType:'payType',breakProb:'breakProb',breakYear:'breakYear',ird:'ird',vol:'vol',tp:'tp'};
+const STR=new Set(['payType','ird']);
+const isDef=()=>Object.keys(DEF).every(k=>String(P[k])===String(DEF[k]));
+const syncInputs=()=>{Object.entries(IDS).forEach(([id,k])=>{$(id).value=P[k]});$('reset').disabled=isDef()};
+syncInputs();
+
+function renderAll(){
+  charts.forEach(r=>r.disconnect());charts.length=0;
+  const M=RP.marketPath(D,P),S=RP.simulate(M,P,2500),Lb=RP.lab(M,S,P,D),O=RP.nextOdds(M);
+  const last=M.last,c=D.cpi[D.cpi.length-1],mac=D.macro||{};
+  const un=mac.unemp&&mac.unemp.length?mac.unemp[mac.unemp.length-1][1]:null;
+  LAST={M,S,Lb,O};
+  /* status */
+  const age=(Date.now()-last.t)/DAY,stale=age>5;
+  $('status').innerHTML=`<span class="dot ${stale?'stale':D.src==='live'?'':'snap'}"></span><span>${stale?'Data may be out of date: ':D.src==='live'?'Live data to ':'Data to '}${esc(fmtDate(last.t))}</span>`;
+  /* hero odds */
+  [['Cut',O.cut],['Hold',O.hold],['Hike',O.hike]].forEach(([k,v])=>{$('p'+k).textContent=pp(v);$('b'+k).style.width=(v*100)+'%'});
+  const nextT=O.t,dn=fmtDate(nextT,{year:undefined}),days=Math.ceil((nextT+14.75*3600e3-Date.now())/DAY);
+  $('nextDate').textContent=fmtDate(nextT,{weekday:'short'});
+  $('countdown').textContent=days>1?`${days} days away, 9:45 a.m. ET`:days===1?'tomorrow, 9:45 a.m. ET':'today, 9:45 a.m. ET';
+  const top=[['hold',O.hold],['hike',O.hike],['cut',O.cut]].sort((a,b)=>b[1]-a[1])[0];
+  const yi=M.meets.findIndex(m=>m.t>M.t0+330*DAY),E12=M.exp[yi<0?M.exp.length-1:yi],chg12=E12-M.p0,n25=Math.round(chg12/0.25);
+  const side=O.hike>=O.cut?'hike':'cut',sideP=Math.max(O.hike,O.cut);
+  $('headline').textContent=top[0]==='hold'?(sideP>=0.35?`A coin flip on ${dn}: markets put ${pp(sideP)} odds on a ${side}`:`Markets expect a hold on ${dn}`):`Markets put ${pp(top[1])} odds on a ${top[0]} on ${dn}`;
+  $('subhead').innerHTML=`The policy rate is <b>${pct(M.p0)}</b>. Bond and T-bill pricing implies about <b>${pct(E12)}</b> by ${esc(fmtDate(M.meets[yi<0?M.exp.length-1:yi].t,{day:undefined}))}, ${Math.abs(n25)<1?'roughly unchanged from today':`the equivalent of ${Math.abs(n25)} quarter-point ${n25>0?'hike':'cut'}${Math.abs(n25)>1?'s':''}`}.`;
+  /* odds movement from history */
+  const hd=H.daily.filter(r=>T(r[0])<last.t);const key=O.hike>=O.cut?1:2,lab=key===1?'Hike':'Cut',now=Math.round((key===1?O.hike:O.cut)*100);
+  if(hd.length){const y=hd[hd.length-1],w=hd.filter(r=>T(r[0])<=last.t-7*DAY).slice(-1)[0];const d1=now-y[key],d7=w?now-w[key]:null;
+    const sameMeet=r=>RP.MEET.find(m=>m.t>T(r[0])).t===O.t;
+    $('oddsMove').textContent=`${lab} odds ${now}%: ${d1===0?'unchanged':(d1>0?'up ':'down ')+Math.abs(d1)+' pts'} since ${fmtDate(T(y[0]),{year:undefined})}`+(d7!=null&&sameMeet(w)?`, ${d7===0?'unchanged':(d7>0?'up ':'down ')+Math.abs(d7)+' pts'} from a week earlier.`:'.')}
+  /* KPIs */
+  const r1w=RP.rowAt(D.daily,last.t-7*DAY);
+  const k=[['Policy rate',pct(M.p0),'since '+fmtDate(D.policy[D.policy.length-1][0],{year:undefined}),null],['Prime rate',pct(M.p0+Lb.primeSpr),'policy + '+Lb.primeSpr.toFixed(2),null],['5-yr GoC bond',pct(last.y5),bp(last.y5-r1w.y5)+' bp in a week',last.y5-r1w.y5],['Core inflation',pct((c.trim+c.median)/2,1),'trim and median avg',null]];
+  $('kpis').innerHTML=k.map(([a,b,cc,v])=>`<div class="kpi"><div class="k">${a}</div><div class="v">${b}</div><div class="c ${v==null?'flat':cls(v)}">${esc(cc)}</div></div>`).join('');
+  /* fan */
+  const hist=D.policy.filter(p=>p[0]>=T('2015-01-01')).map(p=>[p[0],p[1]]);hist.unshift([T('2015-01-01'),RP.policyAt(D,T('2015-01-01'))]);hist.push([M.t0,M.p0]);
+  const mx=m=>M.t0+m*30.44*DAY;
+  chart($('fanFig'),{xmin:T('2015-01-01'),xmax:mx(60),ymin:0,
+    bands:[{data:S.q.map((q,m)=>[mx(m),q[0],q[4]]),color:'#24c4f0',op:.2},{data:S.q.map((q,m)=>[mx(m),q[1],q[3]]),color:'#24c4f0',op:.4}],
+    series:[{data:hist,color:'#ffffff',w:2.4,step:true},{data:[[M.t0,M.p0]].concat(M.eff.filter(d=>d<=1826).map((d,i)=>[M.t0+d*DAY,M.exp[i]])),color:'var(--hike)',w:2.4,step:true}],
+    vline:{x:M.t0,label:'Today'},
+    tip:x=>{if(x<=M.t0)return `<b>${esc(fmtDate(x,{day:undefined}))}</b><br>Policy rate ${pct(RP.policyAt(D,x))}`;const m=clamp(Math.round((x-M.t0)/(30.44*DAY)),0,60),q=S.q[m];return `<b>${esc(fmtDate(x,{day:undefined}))}</b><br><span style="color:var(--hike)">Market path ${pct(M.rateAt(Math.round((x-M.t0)/DAY)))}</span><br>Middle 50%: ${pct(q[1])} to ${pct(q[3])}<br>80% range: ${pct(q[0])} to ${pct(q[4])}`}});
+  /* heatmap */
+  const rows=M.meets.slice(0,9).map((mt,i)=>{let dist;if(i===0)dist=O.dist;else{const mo=clamp(Math.ceil(M.eff[i]/30.44),1,60),cnt=new Map();for(let s=0;s<S.N;s++){const v=+S.paths[s*S.L+mo].toFixed(2);cnt.set(v,(cnt.get(v)||0)+1)}dist=new Map([...cnt].map(([v,n])=>[v,n/S.N]))}return {t:mt.t,est:mt.est,E:M.exp[i],dist}});
+  const lv=new Set();rows.forEach(r=>r.dist.forEach((p,l)=>{if(p>=0.03)lv.add(l)}));const levels=[...lv].sort((a,b)=>a-b);
+  const shade=(p,l)=>{const col=l>M.p0+1e-6?'224,161,0':l<M.p0-1e-6?'36,196,240':'123,135,148';return `background:rgba(${col},${(0.08+p*0.85).toFixed(2)});color:${p>0.55&&l<M.p0+1e-6&&l>M.p0-1e-6?'#fff':'inherit'}`};
+  $('heat').innerHTML=`<thead><tr><th>Announcement</th>${levels.map(l=>`<th class="lv">${l.toFixed(2)}%</th>`).join('')}<th class="ml">Most likely</th><th>Expected</th><th>vs today</th></tr></thead><tbody>${rows.map(r=>{const best=[...r.dist].sort((a,b)=>b[1]-a[1])[0];return `<tr><td>${esc(fmtDate(r.t))}${RP.MPR.has(r.t)?' <span class="mute small">MPR</span>':''}${r.est?' <span class="mute small">est.</span>':''}</td>${levels.map(l=>{const p=r.dist.get(l)||0;return `<td class="cell lv" style="${p>=0.005?shade(p,l):''}">${p>=0.005?pp(p):''}</td>`}).join('')}<td class="ml">${best[0].toFixed(2)}% (${pp(best[1])})</td><td>${pct(r.E)}</td><td class="${cls(r.E-M.p0)}">${bp(r.E-M.p0)} bp</td></tr>`}).join('')}</tbody>`;
+  const j8=Math.min(8,M.exp.length-1);$('matrixTitle').textContent=`The market sees the policy rate near ${pct(M.exp[j8])} by ${fmtDate(M.meets[j8].t,{day:undefined})}`;
+  /* lab */
+  $('o_fspread').textContent=(+P.fspread).toFixed(2);$('o_disc').textContent=(P.disc>=0?'prime minus ':'prime plus ')+Math.abs(P.disc).toFixed(2);$('o_tp').textContent=(+P.tp).toFixed(2);$('o_breakProb').textContent=pp(+P.breakProb);
+  $('breakYear').disabled=$('ird').disabled=+P.breakProb===0;
+  $('leanNum').textContent=sgn(Lb.index);
+  const vd=Lb.index<=-60?'Strong lean to fixed':Lb.index<=-20?'Leans fixed':Lb.index<20?'Toss-up':Lb.index<60?'Leans variable':'Strong lean to variable';
+  $('leanVerdict').textContent=vd;$('leanVerdict').style.color=Lb.index>=20?'var(--cutT)':Lb.index<=-20?'var(--fixed)':'var(--mute)';
+  $('leanLine').textContent=`Variable cost less than 5-year fixed in ${pp(Lb.pVar)} of ${S.N.toLocaleString()} simulated futures.`;
+  $('labTitle').textContent=`Fixed or variable? Today's Rate Lean Index: ${sgn(Lb.index)} (${vd.toLowerCase()})`;
+  gauge(Lb.index);
+  $('labStats').innerHTML=[[`${sgn(+Lb.gap5.toFixed(2))} pts`,'5-yr fixed premium over variable'],[`${sgn(+Lb.gap3.toFixed(2))} pts`,'3-yr fixed premium over variable'],[money(Lb.med),'Median 5-yr interest saved with variable'],[`${mk(Lb.p10)} to ${mk(Lb.p90)}`,'Range covering 80% of futures']].map(([v,k])=>`<div class="stat"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`).join('');
+  const three=[['Variable',Lb.share.v,'var(--cut)',Lb.median.v],['3-year fixed',Lb.share.f3,'var(--blue)',Lb.median.f3],['5-year fixed',Lb.share.f5,'var(--fixed)',Lb.median.f5]];
+  $('three').innerHTML=three.map(([n,s,col])=>`<div class="row"><span>${n}</span><div class="trk"><i style="width:${(s*100).toFixed(1)}%;background:${col}"></i></div><span class="pc">${pp(s)}</span></div>`).join('');
+  const lowest=three.slice().sort((a,b)=>a[3]-b[3]);
+  $('threeNote').textContent=`Typical (median) 5-year cost: ${lowest.map(([n,,,v],i)=>i===0?`${n.toLowerCase()} lowest`:`${n.toLowerCase()} about ${money(v-lowest[0][3])} more`).join(', ')}. The 3-year fixed renews for two years at the simulated rate.${+P.breakProb>0?` Includes a ${pp(+P.breakProb)} chance of breaking around year ${P.breakYear} with ${P.ird==='posted'?'posted-rate':'discounted-rate'} penalties.`:''}`;
+  hist2(Lb);
+  $('payLine').innerHTML=P.payType==='static'?`<b>Payments:</b> with fixed variable payments, the payment never changes, but in <b>${pp(Lb.trigShare)}</b> of futures rates rise past the <span class="gl" tabindex="0" data-g="trigger">trigger rate</span>, where the payment no longer covers the interest.`:`<b>Payments:</b> a variable payment starts about ${money(Lb.startPay-Lb.varStartPay)} a month ${Lb.startPay>=Lb.varStartPay?'below':'above'} the 5-year fixed payment. In the worst 10% of futures it rises by ${money(Lb.payP90-Lb.varStartPay)} a month (${pp(Lb.payP90/Lb.varStartPay-1)}) at its peak.`;
+  const cush=Math.round(Lb.shift*100),beAvg=Lb.avgPath+Lb.shift;
+  $('breakeven').innerHTML=`<b>Breakeven:</b> ignoring penalties, variable costs about the same as a 5-year fixed if the policy rate averages <b>${pct(beAvg)}</b> over the next five years. Markets expect about <b>${pct(Lb.avgPath)}</b>. `+(Math.abs(cush)<10?`That is almost exactly the breakeven: the bond market has already priced fixed and variable to cost about the same, so the choice comes down to flexibility and risk tolerance.`:cush>0?`That leaves variable a cushion of about <b>${cush} basis points</b> (roughly ${(cush/25).toFixed(1)} extra quarter-point hikes held for the whole term).`:`The expected path sits <b>${-cush} basis points</b> above breakeven, so fixed has the edge unless rates undershoot what markets expect.`);
+  scenarioSummary();
+  /* personas */
+  renderPersona();
+  /* track record */
+  renderRecord(M,O);
+  /* macro minis */
+  renderMacro(c,un);
+  /* yield curve */
+  const curve=r=>[[0,RP.policyAt(D,r.t)],[1,r.tb1],[2,r.tb3],[3,r.tb6],[4,r.tb12],[5,r.y2],[6,r.y3],[7,r.y5],[8,r.y10]];
+  const r1m=RP.rowAt(D.daily,last.t-30*DAY),r1y=RP.rowAt(D.daily,last.t-365*DAY),TL=['O/N','1M','3M','6M','1Y','2Y','3Y','5Y','10Y'],cv=[curve(last),curve(r1m),curve(r1y)];
+  $('curveTitle').textContent=`The yield curve: ${last.y2>M.p0+0.25?'markets are pricing higher short rates':last.y2<M.p0-0.25?'markets are pricing cuts':'roughly flat at the short end'}`;
+  chart($('curveFig'),{xmin:0,xmax:8,xticks:n=>TL.map((l,i)=>[i,l]).filter((_,i)=>!n||i%2===0),series:[{data:cv[2],color:'var(--mute)',w:1.6,dash:'4 4',dots:true},{data:cv[1],color:'var(--fixed)',w:1.8,dots:true},{data:cv[0],color:'var(--hike)',w:2.6,dots:true}],
+    tip:x=>{const i=clamp(Math.round(x),0,8);return `<b>${TL[i]}</b><br><span style="color:var(--hike)">Today ${pct(cv[0][i][1])}</span><br>1 month ago ${pct(cv[1][i][1])}<br>1 year ago ${pct(cv[2][i][1])}`}});
+  /* cpi */
+  const cp=k2=>D.cpi.map(r=>[r.t,r[k2]]);
+  $('cpiTitle').textContent=`Inflation: headline ${pct(c.total,1)}, core near ${pct((c.trim+c.median)/2,1)}`;
+  chart($('cpiFig'),{zones:[{lo:1,hi:3,color:'rgba(36,196,240,.12)'}],hl:[{y:2,color:'var(--mute)',label:'2% target'}],series:[{data:cp('total'),color:'var(--hike)',w:2.2},{data:cp('trim'),color:'var(--cut)',w:1.8},{data:cp('median'),color:'var(--holdc)',w:1.6}],
+    tip:x=>{const r=D.cpi.reduce((b,q)=>Math.abs(q.t-x)<Math.abs(b.t-x)?q:b);return `<b>${esc(fmtDate(r.t,{day:undefined}))}</b><br><span style="color:var(--hike)">Headline ${pct(r.total,1)}</span><br><span style="color:var(--cut)">Trim ${pct(r.trim,1)}</span><br>Median ${pct(r.median,1)}`}});
+  /* rule compass */
+  const rule=RP.taylor(c,un),lo=1.5,hi=4.25,pos=v=>clamp((v-lo)/(hi-lo)*100,2,98);
+  const marks=[['Policy',M.p0,'var(--ink)',0],['Rule',rule,'var(--hike)',1],['Market in 1 yr',E12,'var(--cut)',2]];
+  const geo=[[0,18,36],[22,18,14],[72,-22,20]];
+  $('scale').innerHTML=`<div class="track"></div><div class="neutral" style="left:${pos(2.25)}%;width:${pos(3.25)-pos(2.25)}%"></div>`+marks.map(([n,v,col,row])=>`<div class="mk" style="left:${pos(v)}%;top:${geo[row][0]}px;color:${col}">${n} ${pct(v)}<i style="background:${col};top:${geo[row][1]}px;height:${geo[row][2]}px"></i></div>`).join('');
+  const rg=rule-M.p0;
+  $('ruleLine').innerHTML=`The rule suggests <b>${pct(rule)}</b>, ${Math.abs(rg)<0.13?'close to where policy sits now':`${Math.abs(rg).toFixed(2)} points ${rg>0?'above':'below'} the current policy rate`}. ${Math.abs(rg)<0.13?'':Math.sign(rg)===Math.sign(E12-M.p0)?'The bond market agrees on direction.':'The bond market is leaning the other way, which is worth watching.'} Shaded zone: the Bank's neutral range.`;
+  /* spread history */
+  const gp=D.monthly.map(r=>[Math.min(r.t,M.t0),+((r.y5+P.fspread)-(r.prime-P.disc)).toFixed(3)]);
+  const lastGap=gp[gp.length-1][1];
+  $('gapTitle').textContent=`Fixed vs variable spread: ${lastGap>=0?`fixed ${lastGap.toFixed(2)} pts above variable`:`fixed ${Math.abs(lastGap).toFixed(2)} pts below variable`}`;
+  chart($('gapFig'),{hl:[{y:0,color:'var(--mute)',label:'Equal'}],yfmt:v=>(v>0?'+':'')+(+v.toFixed(2)),series:[{data:gp,color:'var(--fixed)',w:2.2,area:0}],
+    tip:x=>{const a=nearest(gp,x);return `<b>${esc(fmtDate(a[0],{day:undefined}))}</b><br>${a[1]>=0?'Fixed above variable by':'Fixed below variable by'} ${Math.abs(a[1]).toFixed(2)} pts`}});
+  /* signals */
+  const fd=k2=>{const v=last[k2],prev=D.daily[D.daily.length-2],w=RP.rowAt(D.daily,last.t-7*DAY),mo=RP.rowAt(D.daily,last.t-30*DAY);return [v,v-prev[k2],v-w[k2],v-mo[k2],D.daily.filter(r=>r.t>=last.t-182*DAY).map(r=>r[k2])]};
+  const sig=[['CORRA (overnight repo)','corra'],['1-month T-bill','tb1'],['3-month T-bill','tb3'],['6-month T-bill','tb6'],['1-year T-bill','tb12'],['2-year GoC bond','y2'],['3-year GoC bond','y3'],['5-year GoC bond','y5'],['10-year GoC bond','y10'],['USD/CAD','fx']];
+  const spark=a=>{if(a.length<2)return '';const mn=Math.min(...a),mxv=Math.max(...a),r=mxv-mn||1;return `<svg class="spark" viewBox="0 0 110 28" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--hike)" stroke-width="1.6" points="${a.map((v,i)=>(i/(a.length-1)*108+1).toFixed(1)+','+(26-(v-mn)/r*24).toFixed(1)).join(' ')}"/></svg>`};
+  const chg=(v,fx)=>fx?`<td class="${cls(-v)}">${(v>0?'+':'')+v.toFixed(4)}</td>`:`<td class="${cls(v)}">${bp(v)}</td>`;
+  $('sig').innerHTML=`<thead><tr><th>Series</th><th>Latest</th><th>1 day</th><th>1 week</th><th>1 month</th><th>6 months</th></tr></thead><tbody>${sig.map(([n,k2])=>{const [v,d1,d7,d30,a]=fd(k2),fx=k2==='fx';return `<tr><td>${esc(n)}</td><td>${fx?v.toFixed(4):pct(v)}</td>${chg(d1,fx)}${chg(d7,fx)}${chg(d30,fx)}<td>${spark(a)}</td></tr>`}).join('')}</tbody>`;
+  $('basisTxt').textContent=`currently ${bp(M.basis)} bp`;
+  $('asof').textContent=`Latest market data: ${fmtDate(last.t)}. Latest CPI: ${fmtDate(c.t,{day:undefined})}. Source: ${D.src==='live'?'live from the Bank of Canada and Statistics Canada on page load':'saved daily data file'}.`;
+}
+
+function gauge(idx){
+  const svg=$('gaugeFig').querySelector('svg');
+  const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const r=Math.min(W/2-16,H-30),cx=W/2,cy=H-14;
+    const pt=(a,rr)=>[cx+rr*Math.cos(a),cy-rr*Math.sin(a)];const arc=(a0,a1,col)=>{const p0=pt(a0,r),p1=pt(a1,r);return `<path d="M${p0[0]},${p0[1]} A${r},${r} 0 0 1 ${p1[0]},${p1[1]}" stroke="${col}" stroke-width="18" fill="none"/>`};
+    const segs=[[-100,-60,'#004282'],[-60,-20,'#4f7fb0'],[-20,20,'#c9d2dc'],[20,60,'#7fd8f3'],[60,100,'#24c4f0']];
+    const ang=v=>Math.PI*(1-(v+100)/200);let g='';segs.forEach(([a,b,col])=>{g+=arc(ang(a)-0.008,ang(b)+0.008,col)});
+    const na=ang(clamp(idx,-100,100)),tp=pt(na,r-4),b1=pt(na+Math.PI/2,6),b2=pt(na-Math.PI/2,6);
+    g+=`<polygon points="${tp.join(',')} ${b1.join(',')} ${b2.join(',')}" fill="var(--ink)"/><circle cx="${cx}" cy="${cy}" r="8" fill="var(--ink)"/>`;
+    g+=`<text class="ax" x="${cx-r}" y="${cy+14}">Fixed</text><text class="ax" x="${cx+r}" y="${cy+14}" text-anchor="end">Variable</text>`;svg.innerHTML=g};
+  const ro=new ResizeObserver(draw);ro.observe(svg);charts.push(ro);draw();
+}
+function hist2(Lb){
+  const svg=$('histFig').querySelector('svg'),a=Lb.save;
+  const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const m={l:14,r:14,t:10,b:28};
+    const lo=a[Math.floor(a.length*0.005)],hi=a[Math.floor(a.length*0.995)],nb=W<520?22:36,bw=(hi-lo)/nb||1,cnt=new Array(nb).fill(0);
+    a.forEach(v=>{cnt[clamp(Math.floor((v-lo)/bw),0,nb-1)]++});const mx=Math.max(...cnt);
+    const X=v=>m.l+(v-lo)/(hi-lo||1)*(W-m.l-m.r),Y=c=>H-m.b-c/mx*(H-m.t-m.b);let g='';
+    cnt.forEach((c,i)=>{const x0=lo+i*bw,x=X(x0),w=Math.max(1,X(x0+bw)-x-1.5);g+=`<rect x="${x}" y="${Y(c)}" width="${w}" height="${H-m.b-Y(c)}" rx="2" fill="${x0+bw/2>0?'var(--cut)':'var(--fixed)'}"/>`});
+    if(lo<0&&hi>0){const z=X(0);g+=`<line x1="${z}" x2="${z}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" stroke-dasharray="3 3"/><text class="ax" x="${z}" y="${H-8}" text-anchor="middle">$0</text>`}
+    const k=v=>(v<0?'-':'')+'$'+Math.round(Math.abs(v)/1000)+'k';g+=`<text class="ax" x="${m.l}" y="${H-8}">${k(lo)}</text><text class="ax" x="${W-m.r}" y="${H-8}" text-anchor="end">${k(hi)}</text>`;svg.innerHTML=g};
+  const ro=new ResizeObserver(draw);ro.observe(svg);charts.push(ro);draw();
+}
+
+/* ---------- economy minis ---------- */
+function renderMacro(c,un){
+  const mac=D.macro||{},el=$('macro');const items=[];
+  const sparkLine=(arr,col)=>{if(!arr||arr.length<2)return '';const a=arr.map(r=>r[1]),mn=Math.min(...a),mx=Math.max(...a),r=mx-mn||1;return `<svg viewBox="0 0 200 44" preserveAspectRatio="none" style="width:100%;height:44px;display:block;margin-top:6px" aria-hidden="true"><polyline fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" points="${a.map((v,i)=>(i/(a.length-1)*198+1).toFixed(1)+','+(42-(v-mn)/r*40).toFixed(1)).join(' ')}"/></svg>`};
+  if(mac.unemp&&mac.unemp.length>3){const u=mac.unemp,l=u[u.length-1],p=u[u.length-4];items.push(['Unemployment rate',pct(l[1],1),`${sgn(+(l[1]-p[1]).toFixed(1))} pts in 3 months`,l[1]-p[1]>0?'up':'dn',u.slice(-24),'var(--holdc)',l[0]])}
+  if(mac.employ&&mac.employ.length>3){const e=mac.employ,ch=e.slice(1).map((r,i)=>[r[0],r[1]-e[i][1]]),l=ch[ch.length-1],three=ch.slice(-3).reduce((s,r)=>s+r[1],0);items.push(['Jobs, monthly change',`${sgn(Math.round(l[1]))}k`,`${sgn(Math.round(three))}k over 3 months`,three<0?'up':'dn',ch.slice(-24),'var(--cut)',l[0]])}
+  if(mac.wages&&mac.wages.length>13){const w=mac.wages,y=w.slice(12).map((r,i)=>[r[0],(r[1]/w[i][1]-1)*100]),l=y[y.length-1];items.push(['Wage growth, year over year',pct(l[1],1),'LFS average hourly wage',l[1]>3.5?'up':'flat',y,'var(--hike)',l[0]])}
+  if(mac.gdp&&mac.gdp.length>13){const g=mac.gdp,y=g.slice(12).map((r,i)=>[r[0],(r[1]/g[i][1]-1)*100]),l=y[y.length-1];items.push(['GDP growth, year over year',pct(l[1],1),'monthly real GDP',l[1]<1?'dn':'flat',y,'var(--good)',l[0]])}
+  if(mac.energy&&mac.energy.length>10){const e=mac.energy,l=e[e.length-1],yr=RP.rowAt(e.map(r=>({t:r[0],v:r[1]})),l[0]-365*DAY);const ch=(l[1]/yr.v-1)*100;items.push(['Energy prices (BoC index)',Math.round(l[1]).toLocaleString('en-CA'),`${sgn(Math.round(ch))}% in a year`,ch>0?'up':'dn',e.filter(r=>r[0]>l[0]-3*365*DAY),'var(--warn)',l[0]])}
+  el.innerHTML=items.map(([n,v,s,dir,arr,col,t])=>`<div class="mini"><div class="small mute">${esc(n)}</div><div class="v">${esc(v)}</div><div class="small ${dir}">${esc(s)}</div>${sparkLine(arr,col)}<div class="small mute">${esc(fmtDate(t,{day:typeof t==='number'&&n.startsWith('Energy')?'numeric':undefined}))}</div></div>`).join('')||'<p class="mute">Economic data unavailable right now.</p>';
+}
+
+/* ---------- personas ---------- */
+const PERSONAS=[['renew','Renewing soon'],['buy','Buying a home'],['var','In a variable now'],['fixed','Fixed, renewing later'],['break','Might sell or refinance']];
+let persona='renew';try{persona=localStorage.getItem('ratePulsePersona')||'renew'}catch(e){}
+$('personaSeg').innerHTML=PERSONAS.map(([k,n])=>`<button type="button" data-p="${k}" aria-pressed="${k===persona}">${n}</button>`).join('');
+$('personaSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;persona=b.dataset.p;try{localStorage.setItem('ratePulsePersona',persona)}catch(x){};[...$('personaSeg').children].forEach(x=>x.setAttribute('aria-pressed',x===b));renderPersona();scenarioSummary()});
+function renderPersona(){
+  if(!LAST)return;const {M,Lb,O}=LAST;const yi=M.meets.findIndex(m=>m.t>M.t0+330*DAY),E12=M.exp[yi<0?M.exp.length-1:yi],hikes=Math.round((E12-M.p0)/0.25);
+  const dir=hikes>0?`about ${hikes} quarter-point hike${hikes>1?'s':''} over the next year`:hikes<0?`about ${-hikes} quarter-point cut${hikes<-1?'s':''} over the next year`:'little change over the next year';
+  const nd=fmtDate(O.t,{year:undefined}),nxt=O.hike>=O.cut?`${pp(O.hike)} odds of a hike`:`${pp(O.cut)} odds of a cut`;
+  const g5=Lb.gap5.toFixed(2),g3=Lb.gap3.toFixed(2);
+  const T2={
+    renew:{h:'Renewing in the next six months',p:`Markets are pricing ${dir}, with ${nxt} on ${nd}. Today a 5-year fixed sits about ${g5} points above variable, and a 3-year fixed about ${g3} points above. When markets already expect hikes, much of that is built into fixed pricing, which is why the Rate Lean Index reads ${sgn(Lb.index)}.`,
+      w:['Many lenders let you lock a renewal rate 120 to 180 days early, which protects you if bond yields keep rising.','Compare your lender\'s renewal offer against the whole market, not just their first number.','Ask how each option\'s penalty is calculated, especially if a move or refinance is possible.'],apply:{breakProb:0.2}},
+    buy:{h:'Buying in the next year',p:`Bond yields drive fixed pricing, and the 5-year Government of Canada yield is ${pct(M.last.y5)} (${bp(M.last.y5-RP.rowAt(D.daily,M.last.t-30*DAY).y5)} bp in a month). With ${dir} priced in, the main risk for buyers is qualification and budget, not just the rate on day one.`,
+      w:['A pre-approval rate hold protects you if fixed pricing rises before you buy.','Qualification uses a stress-test rate, so budget with a cushion above your contract rate.','Check the payment-change range in the calculator below before choosing variable.'],apply:{breakProb:0.15}},
+    var:{h:'Already in a variable mortgage',p:`Markets give ${nxt} on ${nd}. Over the next year the market path points to ${dir}. ${P.payType==='static'?`With fixed payments, the calculator shows ${pp(Lb.trigShare)} of simulated futures crossing the trigger rate.`:'If your payment adjusts with rates, the calculator shows how much it could move.'}`,
+      w:['Know whether your payment adjusts or stays fixed (trigger rate). Switch the calculator to match.','Most lenders let you convert to a fixed term, often without a penalty. Ask which terms and rates are offered.','Converting locks in today\'s fixed spread, which already includes expected hikes.'],apply:{payType:'static'}},
+    fixed:{h:'In a fixed term, renewing in 2027 or later',p:`Nothing changes for your payment until renewal. The 5-year yield that drives fixed pricing is ${pct(M.last.y5)} today, and markets see the policy rate near ${pct(E12)} in a year. Watch the spread chart and the yield curve, not the headlines.`,
+      w:['Mark your renewal window: early renewal or a rate hold typically opens 120 to 180 days before maturity.','If you might sell or refinance before maturity, check your penalty method now.','Prepayment privileges can lower the balance you renew.'],apply:{}},
+    break:{h:'Might sell, move or refinance before the term ends',p:`Penalties can outweigh rate differences. Fixed-rate penalties at lenders using posted rates can be several times larger than the three months' interest a variable usually carries. With these settings the index reads ${sgn(Lb.index)}.`,
+      w:['Set the break chance and year in the calculator to see how much the penalty changes the answer.','Portability (taking the mortgage to a new home) can avoid a penalty when buying again.','A shorter fixed term or a variable keeps more flexibility.'],apply:{breakProb:0.5,breakYear:2,ird:'posted'}}};
+  const x=T2[persona]||T2.renew;
+  $('personaBody').innerHTML=`<h3>${esc(x.h)}</h3><p>${esc(x.p)}</p><ul>${x.w.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`;
+  $('personaSide').innerHTML=Object.keys(x.apply).length?`<p class="small mute">See how this situation changes the fixed vs variable math.</p><button type="button" class="btn" id="applyPersona">Apply to the calculator</button><p class="small mute" style="margin-top:12px">General information, not advice. Every lender's terms differ.</p>`:`<p class="small mute">General information, not advice. Every lender's terms differ.</p><a class="btn ghost" href="#send">Ask Ted about your renewal</a>`;
+  const ap=$('applyPersona');if(ap)ap.onclick=()=>{Object.assign(P,x.apply);save();syncInputs();renderAll();$('lab').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
+}
+
+/* ---------- track record ---------- */
+function renderRecord(M,O){
+  const bt=H.backtest||[];if(!bt.length){$('recStats').innerHTML='';return}
+  const dirOf=r=>r.actual>r.before+1e-6?'hike':r.actual<r.before-1e-6?'cut':'hold';
+  let hit=0,pa=0,big=0,bigHit=0,q=0;
+  bt.forEach(r=>{const d=dirOf(r),pr=[['hike',r.hike],['hold',r.hold],['cut',r.cut]].sort((a,b)=>b[1]-a[1])[0][0];if(pr===d)hit++;pa+=r[d]/100;q+=((r.hike/100-(d==='hike'?1:0))**2+(r.hold/100-(d==='hold'?1:0))**2+(r.cut/100-(d==='cut'?1:0))**2);if(Math.abs(r.actual-r.before)>=0.5){big++}});
+  const recent=bt.filter(r=>T(r.date)>=T('2023-01-01')),rh=recent.filter(r=>{const d=dirOf(r);return [['hike',r.hike],['hold',r.hold],['cut',r.cut]].sort((a,b)=>b[1]-a[1])[0][0]===d}).length;
+  $('recordTitle').textContent=`Track record: the most likely outcome happened in ${hit} of ${bt.length} decisions since 2022`;
+  $('recStats').innerHTML=[[`${hit} of ${bt.length}`,'Decisions where the most likely outcome happened'],[`${rh} of ${recent.length}`,'Same, since 2023'],[pp(pa/bt.length),'Average odds given to what actually happened'],[`${big}`,`Moves of 50 bp or more (${[...new Set(bt.filter(r=>Math.abs(r.actual-r.before)>=0.5).map(r=>r.date.slice(0,4)))].join(', ')}), which this method tends to underestimate`]].map(([v,k])=>`<div class="stat"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`).join('');
+  $('btTable').innerHTML=`<thead><tr><th>Decision</th><th>Cut</th><th>Hold</th><th>Hike</th><th>Model expected</th><th>Bank did</th><th>Result</th></tr></thead><tbody>${bt.slice().reverse().map(r=>{const d=dirOf(r),pr=[['hike',r.hike],['hold',r.hold],['cut',r.cut]].sort((a,b)=>b[1]-a[1])[0][0],mv=Math.round((r.actual-r.before)*100);return `<tr><td>${esc(fmtDate(T(r.date)))}</td><td>${r.cut}%</td><td>${r.hold}%</td><td>${r.hike}%</td><td>${pct(r.expected)}</td><td class="${cls(r.actual-r.before)}">${d==='hold'?'Held at '+pct(r.actual):(mv>0?'Hiked ':'Cut ')+Math.abs(mv)+' bp to '+pct(r.actual)}</td><td>${pr===d?'Called it':'Missed'}</td></tr>`}).join('')}</tbody>`;
+  const meetDays=new Set(RP.MEET.map(m=>m.t));const hd=(H.daily||[]).filter(r=>!meetDays.has(T(r[0]))).map(r=>[T(r[0]),r[1],r[2],r[3]]);if(!hd.length)return;
+  const dec=bt.map(r=>T(r.date)).concat(RP.MEET.filter(m=>m.t<=hd[hd.length-1][0]).map(m=>m.t));
+  chart($('oddsHist'),{ymin:0,ymax:100,yfmt:v=>v+'%',vlines:dec,series:[{data:hd.map(r=>[r[0],r[2]]),color:'var(--cut)',w:1.8,area:0},{data:hd.map(r=>[r[0],r[1]]),color:'var(--hike)',w:2,area:0}],
+    tip:x=>{const r=hd.reduce((b,q)=>Math.abs(q[0]-x)<Math.abs(b[0]-x)?q:b);return `<b>${esc(fmtDate(r[0]))}</b><br><span style="color:var(--hike)">Hike ${r[1]}%</span><br><span style="color:var(--cut)">Cut ${r[2]}%</span>`}});
+  const iv=hd.map(r=>[r[0],r[3]]),mn=Math.min(-25,Math.min(...iv.map(r=>r[1]))-5),mxv=Math.max(25,Math.max(...iv.map(r=>r[1]))+5);
+  chart($('idxHist'),{ymin:mn,ymax:mxv,yfmt:v=>sgn(v),hl:[{y:0,color:'var(--mute)',label:'Toss-up'}],zones:[{lo:mn,hi:-20,color:'rgba(0,66,130,.07)'},{lo:20,hi:mxv,color:'rgba(36,196,240,.10)'}],series:[{data:iv,color:'var(--holdc)',w:2.2}],
+    tip:x=>{const r=nearest(iv,x);return `<b>${esc(fmtDate(r[0]))}</b><br>Index ${sgn(r[1])}`}});
+}
+
+/* ---------- scenario + forms ---------- */
+function scenarioSummary(){
+  if(!LAST)return;const {Lb,O}=LAST;const pn=(PERSONAS.find(p=>p[0]===persona)||[])[1];
+  $('scenarioSum').textContent=`Situation: ${pn}\nMortgage: ${money(+P.amount)}, ${P.amort}-year amortization\nVariable payments: ${P.payType==='static'?'stay fixed':'adjust with rates'}\nChance of breaking early: ${pp(+P.breakProb)}${+P.breakProb>0?` (around year ${P.breakYear}, ${P.ird} penalty)`:''}\nFixed spread over bond: ${(+P.fspread).toFixed(2)}, variable vs prime: ${(-P.disc).toFixed(2)}\n\nRate Lean Index: ${sgn(Lb.index)}\nCheapest across futures: variable ${pp(Lb.share.v)}, 3-yr fixed ${pp(Lb.share.f3)}, 5-yr fixed ${pp(Lb.share.f5)}\nNext BoC decision ${fmtDate(O.t)}: cut ${pp(O.cut)}, hold ${pp(O.hold)}, hike ${pp(O.hike)}\nData as of ${fmtDate(LAST.M.t0)}`;
+}
+const hubspot=async(guid,fields,consentText)=>{
+  if(!C.hubspot||!C.hubspot.portalId||!guid)throw new Error('not configured');
+  const r=await fetch(`https://api.hsforms.com/submissions/v3/integration/submit/${encodeURIComponent(C.hubspot.portalId)}/${encodeURIComponent(guid)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields,context:{pageUri:location.href,pageName:document.title},legalConsentOptions:{consent:{consentToProcess:true,text:consentText}}})});
+  if(!r.ok)throw new Error('HubSpot '+r.status);
+};
+const show=(el,html)=>{el.innerHTML=html;el.classList.add('show')};
+const fallback=(el,subject,body)=>{show(el,`This page can't send forms here. Copy your details and email them to <b>${esc(BR.email)}</b>.<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" data-copy>Copy details</button><a class="btn ghost" href="mailto:${encodeURIComponent(BR.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}">Open email</a></div>`);
+  const b=el.querySelector('[data-copy]');b.onclick=async()=>{try{await navigator.clipboard.writeText(body);b.textContent='Copied'}catch(e){b.textContent='Copy blocked: select the text above'}}};
+const validEmail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+$('scenarioForm').addEventListener('submit',async e=>{e.preventDefault();const out=$('sfMsgOut');const name=$('sfName').value.trim(),email=$('sfEmail').value.trim();
+  if(!name||!validEmail(email)){show(out,'Please add your first name and a valid email.');return}
+  if(!$('sfConsent').checked){show(out,'Please tick the consent box so Ted can reply.');return}
+  const body=`${$('scenarioSum').textContent}\n\nTiming: ${$('sfWhen').value}\nPhone: ${$('sfPhone').value.trim()||'not given'}\nNotes: ${$('sfMsg').value.trim()||'none'}`;
+  try{await hubspot(C.hubspot.scenarioFormGuid,[{name:'firstname',value:name},{name:'email',value:email},{name:'phone',value:$('sfPhone').value.trim()},{name:'message',value:body}],'I agree to be contacted about my mortgage.');show(out,'Sent. Ted will reply by email, usually within one business day.');e.target.reset()}
+  catch(err){fallback(out,'Rate Pulse scenario from '+name,`Name: ${name}\nEmail: ${email}\n\n${body}`)}});
+$('alertForm').addEventListener('submit',async e=>{e.preventDefault();const out=$('afOut'),email=$('afEmail').value.trim();
+  if(!validEmail(email)){show(out,'Please enter a valid email.');return}
+  if(!$('afConsent').checked){show(out,'Please tick the box to confirm you want the brief.');return}
+  try{await hubspot(C.hubspot.alertsFormGuid,[{name:'email',value:email}],'Yes, send me the Canada Rate Pulse decision-day brief.');show(out,'You are on the list. The next brief arrives the morning of the next decision.');e.target.reset()}
+  catch(err){fallback(out,'Subscribe me to the Rate Pulse decision-day brief',`Please add ${email} to the Canada Rate Pulse decision-day brief. I consent to receiving it and can unsubscribe at any time.`)}});
+
+/* ---------- share card ---------- */
+function makeCard(){
+  if(!LAST)return null;const {O,Lb,M}=LAST;const cv=document.createElement('canvas');cv.width=1200;cv.height=630;const x=cv.getContext('2d');
+  const g=x.createLinearGradient(0,0,1200,630);g.addColorStop(0,'#004282');g.addColorStop(1,'#00315f');x.fillStyle=g;x.fillRect(0,0,1200,630);
+  x.fillStyle='#fecc4e';x.fillRect(0,622,1200,8);
+  x.fillStyle='#fecc4e';x.font='700 24px Montserrat, sans-serif';x.fillText('CANADA RATE PULSE',64,80);x.textAlign='right';x.fillStyle='#bcd0e6';x.font='600 24px Montserrat, sans-serif';x.fillText(fmtDate(M.t0),1136,80);x.textAlign='left';
+  x.fillStyle='#ffffff';x.font='800 50px Montserrat, sans-serif';x.fillText(`Bank of Canada, ${fmtDate(O.t,{year:undefined})}`,64,158);
+  [['Cut',O.cut,'#24c4f0'],['Hold',O.hold,'#ffffff'],['Hike',O.hike,'#fecc4e']].forEach(([n,v,col],i)=>{const bx=64+i*360;x.fillStyle='rgba(255,255,255,0.08)';x.beginPath();x.roundRect?x.roundRect(bx,196,330,200,14):x.rect(bx,196,330,200);x.fill();x.fillStyle=col;x.font='700 92px Montserrat, sans-serif';x.fillText(pp(v),bx+28,316);x.fillStyle='#bcd0e6';x.font='600 28px Montserrat, sans-serif';x.fillText(n,bx+30,368)});
+  x.fillStyle='#ffffff';x.font='700 32px Montserrat, sans-serif';x.fillText(`Rate Lean Index ${sgn(Lb.index)}: ${Lb.index<=-20?'leans fixed':Lb.index>=20?'leans variable':'toss-up'}`,64,466);
+  x.fillStyle='#bcd0e6';x.font='400 25px "Source Sans 3", sans-serif';x.fillText('Market-implied odds from Government of Canada bill and bond yields. Not advice.',64,510);
+  x.fillStyle='#fecc4e';x.font='700 26px Montserrat, sans-serif';x.fillText(`${BR.name||''}, ${BR.title||''} · DLC Mainstream Mortgages`,64,572);
+  return cv.toDataURL('image/png');
+}
+window.__rateCard=makeCard;
+$('cardBtn').addEventListener('click',async()=>{try{await document.fonts.ready}catch(e){};const u=makeCard();if(!u)return;$('cardImg').src=u;$('cardDl').href=u;$('cardOut').hidden=false});
+
+/* ---------- inputs ---------- */
+const save=()=>{$('reset').disabled=isDef();try{localStorage.setItem('ratePulseInputs',JSON.stringify(P))}catch(e){}};
+let timer=null;
+Object.entries(IDS).forEach(([id,key])=>$(id).addEventListener('input',()=>{const raw=$(id).value;if(STR.has(key))P[key]=raw;else{const v=+raw;if(!isFinite(v)||(id==='amt'&&v<10000))return;P[key]=v}save();clearTimeout(timer);timer=setTimeout(renderAll,140)}));
+$('reset').addEventListener('click',()=>{Object.assign(P,DEF);try{localStorage.removeItem('ratePulseInputs')}catch(e){}syncInputs();renderAll()});
+
+/* ---------- load ---------- */
+const getJSON=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.json()});
+(async()=>{
+  let base=null;
+  try{const [L,hh]=await Promise.all([getJSON('data/latest.json'),getJSON('data/history.json').catch(()=>null)]);base=L;if(hh)H=hh;D=RP.adapt(L)}
+  catch(e){$('headline').textContent='The data file could not be loaded';$('subhead').textContent='Open this page through a web server (for example your website), not directly from a file.';return}
+  try{renderAll()}catch(e){console.error(e);$('headline').textContent='Something went wrong drawing the dashboard'}
+  try{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),10000);const L=await RP.fetchLatest({signal:ctl.signal});clearTimeout(to);
+    if(T(L.asOf)>=D.daily[D.daily.length-1].t){for(const k of ['unemp','employ','wages','gdp','energy'])if(!L.macro[k]&&base.macro&&base.macro[k])L.macro[k]=base.macro[k];D=RP.adapt(L);renderAll()}}
+  catch(e){/* live sources blocked or down: keep the saved data file */}
+})();
+}
+</script>
+</body>
+</html>
