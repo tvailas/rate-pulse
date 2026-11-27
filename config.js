@@ -21,5 +21,5 @@ window.RATE_PULSE_CONFIG = {
     alertsFormGuid: ''
   },
   /* Public address of the dashboard, used for link previews on social media. */
-  siteUrl: 'https://rates.tedvailas.com/'
+  siteUrl: 'https://tvailas.github.io/rate-pulse/'
 };
